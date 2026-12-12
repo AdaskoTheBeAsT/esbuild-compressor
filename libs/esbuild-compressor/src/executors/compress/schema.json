@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "version": 2,
+  "outputCapture": "direct-nodejs",
+  "title": "Compress build output directory",
+  "description": "Pre-compress build assets into .gz, .br, and optional .zst files, and optionally generate AVIF and WebP image variants.",
+  "cli": "nx",
+  "type": "object",
+  "properties": {
+    "directory": {
+      "type": "string",
+      "description": "Path to the build output directory to scan recursively (resolved relative to workspace root)."
+    },
+    "extensions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "File extensions eligible for compression (must include leading dot, e.g. '.js')."
+    },
+    "gzip": {
+      "type": "boolean",
+      "default": true,
+      "description": "Emit .gz files alongside matching assets."
+    },
+    "gzipOptions": {
+      "type": "object",
+      "description": "Node.js zlib.ZlibOptions forwarded to zlib.gzip."
+    },
+    "brotli": {
+      "type": "boolean",
+      "default": true,
+      "description": "Emit .br files alongside matching assets."
+    },
+    "brotliOptions": {
+      "type": "object",
+      "description": "Brotli compression options (params merged onto defaults).",
+      "properties": {
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "zstd": {
+      "type": "boolean",
+      "default": false,
+      "description": "Emit .zst files alongside matching assets (requires Node.js 22.15+ or 24+)."
+    },
+    "zstdOptions": {
+      "type": "object",
+      "description": "Zstandard compression options (implies zstd: true unless zstd: false).",
+      "properties": {
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "skipFilesPattern": {
+      "type": "string",
+      "description": "JavaScript regular-expression string matched against POSIX-normalized relative paths to skip."
+    },
+    "threshold": {
+      "type": "number",
+      "minimum": 0,
+      "default": 0,
+      "description": "Minimum file size in bytes required before text compression is applied."
+    },
+    "skipIfLarger": {
+      "type": "boolean",
+      "default": false,
+      "description": "Skip emitting any compressed or image variant that is not smaller than the original file."
+    },
+    "skipUpToDate": {
+      "type": "boolean",
+      "default": false,
+      "description": "Skip regenerating outputs that already exist with mtime >= source file mtime."
+    },
+    "dryRun": {
+      "type": "boolean",
+      "default": false,
+      "description": "Simulate compression and report planned outputs without writing files."
+    },
+    "followSymlinks": {
+      "type": "boolean",
+      "default": false,
+      "description": "Follow symbolic links while scanning directory (with realpath cycle protection)."
+    },
+    "concurrency": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Maximum number of files processed concurrently (defaults to available CPU parallelism)."
+    },
+    "imageExtensions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Image extensions eligible for AVIF/WebP conversion (defaults to ['.png', '.jpg', '.jpeg'])."
+    },
+    "imageFormats": {
+      "type": "object",
+      "description": "Opt-in Sharp output options for AVIF and/or WebP image generation.",
+      "properties": {
+        "avif": {
+          "type": "object",
+          "description": "Sharp AvifOptions (e.g. { \"quality\": 50 })."
+        },
+        "webp": {
+          "type": "object",
+          "description": "Sharp WebpOptions (e.g. { \"quality\": 75 })."
+        }
+      }
+    },
+    "verbose": {
+      "type": "boolean",
+      "default": false,
+      "description": "Log each generated output file with original and output byte sizes."
+    }
+  },
+  "required": ["directory"]
+}

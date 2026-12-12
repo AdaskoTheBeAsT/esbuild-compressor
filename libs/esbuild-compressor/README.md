@@ -1,11 +1,17 @@
-# esbuild-compressor
+# 📦 esbuild-compressor
 
-This library was generated with [Nx](https://nx.dev).
+Library source for `@adaskothebeast/esbuild-compressor`.
 
-## Building
+For installation, usage guides, configuration reference, release notes, and the reusable AI Agent Skill, see:
 
-Run `nx build esbuild-compressor` to build the library.
+- 📖 [Root README](../../README.md)
+- 📝 [Changelog](../../CHANGELOG.md)
+- 🤖 [Agent Skill (`SKILL.md`)](../../skills/esbuild-compressor/SKILL.md)
 
-## Running unit tests
+## 🛠️ Nx commands
 
-Run `nx test esbuild-compressor` to execute the unit tests via [Jest](https://jestjs.io).
+Run from the repository root:
+
+- **Build:** `yarn nx build esbuild-compressor`
+- **Test:** `yarn nx test esbuild-compressor`
+- **Lint:** `yarn nx lint esbuild-compressor`

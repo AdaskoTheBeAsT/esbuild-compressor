@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "executors": {
+    "compress": {
+      "implementation": "./src/executors/compress/executor",
+      "schema": "./src/executors/compress/schema.json",
+      "description": "Pre-compress build output files (.gz, .br, optional .zst) and optionally generate AVIF/WebP image variants."
+    }
+  }
+}

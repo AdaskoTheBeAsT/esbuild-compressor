@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: 'yarn'
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Test release tooling
+        run: node --test tools/scripts/*.test.mjs
+
+      - name: Build
+        run: yarn build
+
+      - name: Test
+        run: yarn nx test esbuild-compressor --ci --coverage
+
+      - name: Typecheck source and tests
+        run: yarn tsc -p libs/esbuild-compressor/tsconfig.spec.json --noEmit --pretty false
+
+      - name: Lint
+        run: |
+          yarn lint
+          yarn nx lint esbuild-compressor --format=json --output-file=../../coverage/libs/esbuild-compressor/eslint.json
+
+      - name: SonarCloud Scan
+        uses: SonarSource/sonarqube-scan-action@v7.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-reports
+          path: coverage/libs/esbuild-compressor/

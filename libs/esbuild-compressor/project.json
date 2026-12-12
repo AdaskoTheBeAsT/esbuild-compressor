@@ -13,7 +13,19 @@
         "tsConfig": "libs/esbuild-compressor/tsconfig.lib.json",
         "packageJson": "libs/esbuild-compressor/package.json",
         "main": "libs/esbuild-compressor/src/index.ts",
-        "assets": ["libs/esbuild-compressor/*.md"]
+        "assets": [
+          "libs/esbuild-compressor/*.md",
+          {
+            "input": "libs/esbuild-compressor",
+            "glob": "executors.json",
+            "output": "."
+          },
+          {
+            "input": "libs/esbuild-compressor/src",
+            "glob": "**/schema.json",
+            "output": "./src"
+          }
+        ]
       }
     }
   }

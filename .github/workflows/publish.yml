@@ -1,0 +1,95 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: 'yarn'
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Check release version and tooling
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const expected = process.env.RELEASE_TAG.replace(/^v/, '');
+            const pkg = JSON.parse(fs.readFileSync('libs/esbuild-compressor/package.json', 'utf8'));
+            if (pkg.version !== expected) {
+              console.error('Tag ' + process.env.RELEASE_TAG + ' does not match libs/esbuild-compressor/package.json version ' + pkg.version);
+              process.exit(1);
+            }
+          "
+          node --test tools/scripts/*.test.mjs
+
+      - name: Build
+        run: yarn build
+
+      - name: Test
+        run: yarn nx test esbuild-compressor --ci --coverage
+
+      - name: Typecheck source and tests
+        run: yarn tsc -p libs/esbuild-compressor/tsconfig.spec.json --noEmit --pretty false
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Copy package metadata files
+        run: cp LICENSE README.md dist/libs/esbuild-compressor/
+
+      - name: Upload dist artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/libs/esbuild-compressor/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Download dist artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/libs/esbuild-compressor/
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Ensure trusted publishing support
+        run: npm install --global npm@11.19.0
+
+      - name: Publish and verify package
+        run: node tools/scripts/release-package.mjs dist/libs/esbuild-compressor
