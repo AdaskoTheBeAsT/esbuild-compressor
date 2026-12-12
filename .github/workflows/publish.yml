@@ -30,20 +30,12 @@ jobs:
       - name: Install dependencies
         run: yarn install --immutable
 
-      - name: Check release version and tooling
+      - name: Update package versions from release tag and test tooling
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          node -e "
-            const fs = require('node:fs');
-            const expected = process.env.RELEASE_TAG.replace(/^v/, '');
-            const pkg = JSON.parse(fs.readFileSync('libs/esbuild-compressor/package.json', 'utf8'));
-            if (pkg.version !== expected) {
-              console.error('Tag ' + process.env.RELEASE_TAG + ' does not match libs/esbuild-compressor/package.json version ' + pkg.version);
-              process.exit(1);
-            }
-          "
           node --test tools/scripts/*.test.mjs
+          node tools/scripts/set-release-version.mjs "$RELEASE_TAG" package.json libs/esbuild-compressor/package.json
 
       - name: Build
         run: yarn build

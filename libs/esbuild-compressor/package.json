@@ -1,6 +1,6 @@
 {
   "name": "@adaskothebeast/esbuild-compressor",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "description": "Pre-compress esbuild output or build directories into .gz, .br, and optional .zst files, plus AVIF and WebP images.",
   "license": "MIT",
   "author": "Adam Pluciński <adaskothebeast@gmail.com> (https://github.com/adaskothebeast)",
