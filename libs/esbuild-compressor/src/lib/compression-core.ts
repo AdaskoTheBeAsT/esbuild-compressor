@@ -296,6 +296,43 @@ export function getImageBasePath(filePath: string): string {
   return path.join(path.dirname(filePath), path.basename(filePath, extension));
 }
 
+type CompressionTask = {
+  extension: CompressedVariant['extension'];
+  run: () => Promise<Buffer>;
+};
+
+function collectCompressionTasks(
+  contents: Uint8Array,
+  config: ResolvedCompressionConfig,
+  selection?: AlgorithmSelection,
+): CompressionTask[] {
+  const tasks: CompressionTask[] = [];
+
+  if ((selection?.gzip ?? true) && config.gzipEnabled) {
+    tasks.push({
+      extension: '.gz',
+      run: () => gzipAsync(contents, config.gzipOptions),
+    });
+  }
+
+  if ((selection?.brotli ?? true) && config.brotliEnabled) {
+    tasks.push({
+      extension: '.br',
+      run: () => brotliCompressAsync(contents, config.brotliOptions),
+    });
+  }
+
+  if ((selection?.zstd ?? true) && config.zstdOptions) {
+    const zstdOptions = config.zstdOptions;
+    tasks.push({
+      extension: '.zst',
+      run: () => compressZstd(contents, zstdOptions),
+    });
+  }
+
+  return tasks;
+}
+
 export async function compressBuffer(
   contents: Uint8Array,
   config: ResolvedCompressionConfig,
@@ -305,34 +342,19 @@ export async function compressBuffer(
     return [];
   }
 
-  const runGzip = (selection?.gzip ?? true) && config.gzipEnabled;
-  const runBrotli = (selection?.brotli ?? true) && config.brotliEnabled;
-  const runZstd = (selection?.zstd ?? true) && Boolean(config.zstdOptions);
-
-  if (!runGzip && !runBrotli && !runZstd) {
+  const tasks = collectCompressionTasks(contents, config, selection);
+  if (tasks.length === 0) {
     return [];
   }
 
-  const [gzipped, brotli, zstd] = await Promise.all([
-    runGzip ? gzipAsync(contents, config.gzipOptions) : undefined,
-    runBrotli ? brotliCompressAsync(contents, config.brotliOptions) : undefined,
-    runZstd && config.zstdOptions
-      ? compressZstd(contents, config.zstdOptions)
-      : undefined,
-  ]);
-
+  const buffers = await Promise.all(tasks.map((task) => task.run()));
   const variants: CompressedVariant[] = [];
-  const shouldEmit = (compressed: Buffer): boolean =>
-    !config.skipIfLarger || compressed.byteLength < contents.byteLength;
 
-  if (gzipped && shouldEmit(gzipped)) {
-    variants.push({ extension: '.gz', contents: gzipped });
-  }
-  if (brotli && shouldEmit(brotli)) {
-    variants.push({ extension: '.br', contents: brotli });
-  }
-  if (zstd && shouldEmit(zstd)) {
-    variants.push({ extension: '.zst', contents: zstd });
+  for (let i = 0; i < tasks.length; i++) {
+    const compressed = buffers[i];
+    if (!config.skipIfLarger || compressed.byteLength < contents.byteLength) {
+      variants.push({ extension: tasks[i].extension, contents: compressed });
+    }
   }
 
   return variants;
@@ -436,6 +458,24 @@ export async function convertImageFile(
   );
 }
 
+async function runWorkerQueue<T, R>(
+  items: readonly T[],
+  results: R[],
+  getNextIndex: () => number | undefined,
+  worker: (item: T, index: number) => Promise<R>,
+  signal?: AbortSignal,
+): Promise<void> {
+  throwIfAborted(signal);
+
+  const currentIndex = getNextIndex();
+  if (currentIndex === undefined) {
+    return;
+  }
+
+  results[currentIndex] = await worker(items[currentIndex], currentIndex);
+  return runWorkerQueue(items, results, getNextIndex, worker, signal);
+}
+
 export async function mapWithConcurrency<T, R>(
   items: readonly T[],
   concurrency: number,
@@ -451,15 +491,13 @@ export async function mapWithConcurrency<T, R>(
   const results = new Array<R>(items.length);
   const workerCount = Math.min(Math.max(1, concurrency), items.length);
   let nextIndex = 0;
+  const getNextIndex = (): number | undefined =>
+    nextIndex < items.length ? nextIndex++ : undefined;
 
-  async function runWorker(): Promise<void> {
-    while (nextIndex < items.length) {
-      throwIfAborted(signal);
-      const currentIndex = nextIndex++;
-      results[currentIndex] = await worker(items[currentIndex], currentIndex);
-    }
-  }
-
-  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  await Promise.all(
+    Array.from({ length: workerCount }, () =>
+      runWorkerQueue(items, results, getNextIndex, worker, signal),
+    ),
+  );
   return results;
 }

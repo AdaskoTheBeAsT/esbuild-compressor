@@ -106,9 +106,34 @@ function requireFlagValue(args: string[], index: number, flag: string): string {
 function parseNumberFlag(rawValue: string, flag: string): number {
   const parsed = Number(rawValue);
   if (!Number.isFinite(parsed)) {
-    throw new Error(`Invalid numeric value for ${flag}: ${rawValue}`);
+    throw new TypeError(`Invalid numeric value for ${flag}: ${rawValue}`);
   }
   return parsed;
+}
+
+function resolveOutputMode(flags: {
+  json: boolean;
+  quiet: boolean;
+  verbose: boolean;
+}): CliOutputMode {
+  if (flags.quiet && (flags.verbose || flags.json)) {
+    throw new Error('Cannot combine --quiet with --verbose or --json.');
+  }
+
+  if (flags.verbose && flags.json) {
+    throw new Error('Cannot combine --verbose with --json.');
+  }
+
+  if (flags.json) {
+    return 'json';
+  }
+  if (flags.quiet) {
+    return 'quiet';
+  }
+  if (flags.verbose) {
+    return 'verbose';
+  }
+  return 'default';
 }
 
 function parseListFlag(rawValue: string): string[] {
@@ -235,21 +260,7 @@ export function parseCliArgs(args: string[]): ParsedCliArgs {
     }
   }
 
-  if (quiet && (verbose || json)) {
-    throw new Error('Cannot combine --quiet with --verbose or --json.');
-  }
-
-  if (verbose && json) {
-    throw new Error('Cannot combine --verbose with --json.');
-  }
-
-  const outputMode: CliOutputMode = json
-    ? 'json'
-    : quiet
-      ? 'quiet'
-      : verbose
-        ? 'verbose'
-        : 'default';
+  const outputMode = resolveOutputMode({ json, quiet, verbose });
 
   return { configPath, help, outputMode, overrides };
 }
